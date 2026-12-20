@@ -227,12 +227,16 @@ mymean(x) = mean(x)
             # check that we get (roughly) the same results
             @test ess_standard == ess_standard2
             @test ess_standard ≈ ess_fft
-            @test rhat_standard == rhat_standard2 == rhat_fft == rhat_bda
+            @test all(isequal(rhat_standard), (rhat_standard2, rhat_fft, rhat_bda))
 
             # check that the estimates are reasonable
             @test all(x -> isapprox(x, ntotal; rtol=0.1), ess_standard)
             @test all(x -> isapprox(x, ntotal; rtol=0.1), ess_bda)
-            @test all(x -> isapprox(x, 1; rtol=0.1), rhat_standard)
+            if nchains * split_chains > 1
+                @test all(x -> isapprox(x, 1; rtol=0.1), rhat_standard)
+            else
+                @test all(isnan, rhat_standard)
+            end
 
             # BDA method fluctuates more
             @test var(ess_standard) < var(ess_bda)
@@ -253,6 +257,18 @@ mymean(x) = mean(x)
         end
         for rhat in (rhat_standard, rhat_standard2, rhat_fft, rhat_bda)
             @test all(isnan, rhat)
+        end
+    end
+
+    @testset "R̂ is NaN for a single unsplit chain (#172)" begin
+        x = randn(100)
+        @testset for kind in (:rank, :bulk, :tail, :basic)
+            @test isnan(rhat(x; kind, split_chains=1))
+            S = ess_rhat(x; kind, split_chains=1)
+            @test isnan(S.rhat)
+            @test isfinite(S.ess)
+            # splitting gives two chains, so R̂ can be estimated
+            @test isfinite(rhat(x; kind, split_chains=2))
         end
     end
 

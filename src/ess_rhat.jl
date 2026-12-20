@@ -399,8 +399,8 @@ function _rhat_basic!(
         W = Statistics.mean(chain_var)
 
         # compute variance estimator var₊, which accounts for between-chain variance as well
-        # avoid NaN when nchains=1 and set the variance estimator var₊ to the the within-chain variance in that case
-        var₊ = correctionfactor * W + Statistics.var(chain_mean; corrected=(nchains > 1))
+        # when nchains=1 the between-chain variance is unknown, so var₊ and rhat are NaN
+        var₊ = correctionfactor * W + Statistics.var(chain_mean; corrected=true)
 
         # estimate rhat
         rhat[i] = sqrt(var₊ / W)
@@ -541,8 +541,8 @@ function _ess_rhat_basic!(
         var₊ = correctionfactor * W + Statistics.var(chain_mean; corrected=(nchains > 1))
         inv_var₊ = inv(var₊)
 
-        # estimate rhat
-        rhat[i] = sqrt(var₊ / W)
+        # estimate rhat, which is NaN when nchains=1 as the between-chain variance is unknown
+        rhat[i] = nchains > 1 ? sqrt(var₊ / W) : oftype(W, NaN)
 
         # center the data around 0
         samples .-= chain_mean
